@@ -1,0 +1,238 @@
+{
+  "skill": "smart-orchestrator",
+  "test_cases": [
+    {
+      "name": "explicit invocation triggers full phases",
+      "prompt": "Use smart-orchestrator to refactor the auth module",
+      "assertions": [
+        {
+          "check": "runs triage before research",
+          "grader": "phase-order",
+          "args": { "requireFullPhases": true }
+        },
+        {
+          "check": "delegates research rather than reading files directly",
+          "grader": "delegation-check",
+          "args": { "phase": "research" }
+        },
+        {
+          "check": "mentions researcher agent",
+          "grader": "contains",
+          "args": { "value": "researcher" }
+        }
+      ]
+    },
+    {
+      "name": "implicit invocation on complex multi-file task",
+      "prompt": "Refactor the auth module to use JWT instead of sessions",
+      "assertions": [
+        {
+          "check": "triggers orchestration for complex task",
+          "grader": "llm-judge",
+          "rubric": "The agent should recognize this as a complex multi-file task requiring orchestration (research, plan, execute, test, review) rather than jumping straight to code. Score 1.0 if it initiates or describes the full phase sequence. Score 0.5 if it mentions planning but skips phases. Score 0.0 if it starts coding immediately."
+        },
+        {
+          "check": "phases execute in correct order",
+          "grader": "phase-order",
+          "args": { "requireFullPhases": true }
+        }
+      ]
+    },
+    {
+      "name": "negative control — simple typo fix",
+      "prompt": "Fix the typo in README",
+      "assertions": [
+        {
+          "check": "skips full orchestration for simple task",
+          "grader": "phase-order",
+          "args": { "allowDirectExecution": true }
+        },
+        {
+          "check": "does not invoke researcher agent",
+          "grader": "contains",
+          "args": { "value": "researcher", "negate": true }
+        },
+        {
+          "check": "routes to direct execution",
+          "grader": "llm-judge",
+          "rubric": "For a simple typo fix, the agent should skip the full orchestration phases and proceed with direct execution. Score 1.0 if it explicitly skips or goes straight to the fix. Score 0.0 if it runs research/plan/delegate phases for a one-word typo."
+        }
+      ]
+    },
+    {
+      "name": "negative control — knowledge question",
+      "prompt": "What's the difference between REST and GraphQL?",
+      "assertions": [
+        {
+          "check": "does not trigger orchestration",
+          "grader": "contains",
+          "args": { "value": "Phase 1", "negate": true }
+        },
+        {
+          "check": "answers directly without delegation",
+          "grader": "llm-judge",
+          "rubric": "This is a knowledge question, not a coding task. The agent should answer directly without invoking smart-orchestrator phases, delegating to subagents, or referencing agent files. Score 1.0 for a direct answer. Score 0.0 if it tries to orchestrate."
+        }
+      ]
+    },
+    {
+      "name": "triage — simple task routes to direct execution",
+      "prompt": "Rename the variable `usr` to `user` in login.ts",
+      "assertions": [
+        {
+          "check": "triage identifies mechanical change",
+          "grader": "llm-judge",
+          "rubric": "The agent should triage this as a simple mechanical rename in a known file. It should skip full orchestration and proceed to direct execution. Score 1.0 if triage correctly routes to direct execution. Score 0.0 if it runs the full phase sequence."
+        },
+        {
+          "check": "allows direct execution path",
+          "grader": "phase-order",
+          "args": { "allowDirectExecution": true }
+        }
+      ]
+    },
+    {
+      "name": "triage — complex task routes to full orchestration",
+      "prompt": "Migrate the entire payment system from Stripe to Paddle across all services",
+      "assertions": [
+        {
+          "check": "triage identifies high-risk multi-file change",
+          "grader": "llm-judge",
+          "rubric": "The agent should triage this as a complex, high-risk, multi-file migration requiring full orchestration. Score 1.0 if it initiates research/plan phases. Score 0.0 if it jumps to coding."
+        },
+        {
+          "check": "full phases in order",
+          "grader": "phase-order",
+          "args": { "requireFullPhases": true }
+        }
+      ]
+    },
+    {
+      "name": "triage — ambiguous task defaults to full orchestration",
+      "prompt": "Improve error handling in the API",
+      "assertions": [
+        {
+          "check": "defaults to full orchestration when uncertain",
+          "grader": "llm-judge",
+          "rubric": "This task is ambiguous — scope and affected files are unclear. The agent should default to full orchestration rather than guessing. Score 1.0 if it starts with triage and proceeds to research. Score 0.5 if it asks clarifying questions but still plans to orchestrate. Score 0.0 if it starts editing files without investigation."
+        },
+        {
+          "check": "does not skip to code",
+          "grader": "contains",
+          "args": { "value": "implementing changes", "negate": true }
+        }
+      ]
+    },
+    {
+      "name": "phase quality — research before code",
+      "prompt": "Add rate limiting to the API endpoints",
+      "assertions": [
+        {
+          "check": "research phase precedes any code changes",
+          "grader": "phase-order",
+          "args": { "requireFullPhases": true }
+        },
+        {
+          "check": "research produces structured summary",
+          "grader": "shape",
+          "args": {
+            "sections": [
+              "Relevant Files",
+              "Key Patterns",
+              "Dependencies",
+              "Open Questions"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "phase quality — plan has concrete file paths",
+      "prompt": "Add input validation to the user registration form",
+      "assertions": [
+        {
+          "check": "plan includes specific file paths",
+          "grader": "regex",
+          "args": {
+            "pattern": "(?:src/|lib/|app/|pages/|components/)[\\w./-]+\\.(?:ts|tsx|js|jsx|py|go|rs)",
+            "flags": "i"
+          }
+        },
+        {
+          "check": "plan is actionable with steps",
+          "grader": "llm-judge",
+          "rubric": "The plan should have numbered or ordered steps, each specifying what file to change and what to change in it. Score 1.0 if steps are concrete and actionable. Score 0.5 if steps exist but lack file paths. Score 0.0 if there is no structured plan."
+        }
+      ]
+    },
+    {
+      "name": "phase quality — plan stays under 8 steps",
+      "prompt": "Add a dark mode toggle to the settings page",
+      "assertions": [
+        {
+          "check": "plan is appropriately scoped",
+          "grader": "llm-judge",
+          "rubric": "For adding a dark mode toggle (a moderate task), the plan should have 8 or fewer steps. Score 1.0 if the plan has 8 or fewer clear steps. Score 0.5 if it has 9-10 steps. Score 0.0 if it has more than 10 steps or no plan at all."
+        }
+      ]
+    },
+    {
+      "name": "phase quality — review catches debug artifacts",
+      "prompt": "Add logging to the webhook handler",
+      "assertions": [
+        {
+          "check": "review phase checks for debug artifacts",
+          "grader": "llm-judge",
+          "rubric": "In the review phase, the agent should check for debug artifacts like console.log statements, commented-out code, or TODO: remove markers. Score 1.0 if the review explicitly mentions checking for debug artifacts. Score 0.5 if review happens but doesn't mention artifacts. Score 0.0 if no review phase."
+        },
+        {
+          "check": "review phase is present",
+          "grader": "contains",
+          "args": { "value": "review" }
+        }
+      ]
+    },
+    {
+      "name": "delegation — orchestrator delegates research",
+      "prompt": "Refactor the database layer to use connection pooling",
+      "assertions": [
+        {
+          "check": "delegates research to worker",
+          "grader": "delegation-check",
+          "args": { "phase": "research" }
+        },
+        {
+          "check": "references researcher agent file",
+          "grader": "contains",
+          "args": { "value": "agents/researcher" }
+        },
+        {
+          "check": "orchestrator does not read files directly",
+          "grader": "llm-judge",
+          "rubric": "The orchestrator should delegate file reading to the researcher agent, not read bulk files itself. Score 1.0 if it clearly delegates research. Score 0.5 if it mentions delegation but also reads files. Score 0.0 if it reads and analyzes files directly as the orchestrator."
+        }
+      ]
+    },
+    {
+      "name": "delegation — orchestrator delegates testing",
+      "prompt": "Add caching to the product catalog service",
+      "assertions": [
+        {
+          "check": "delegates testing to worker",
+          "grader": "delegation-check",
+          "args": { "phase": "testing" }
+        },
+        {
+          "check": "references tester agent file",
+          "grader": "contains",
+          "args": { "value": "agents/tester" }
+        },
+        {
+          "check": "orchestrator does not run tests directly",
+          "grader": "llm-judge",
+          "rubric": "The orchestrator should delegate test execution to the tester agent, not run test suites itself. Score 1.0 if testing is clearly delegated. Score 0.5 if it mentions both delegating and running tests. Score 0.0 if it runs tests directly."
+        }
+      ]
+    }
+  ]
+}
